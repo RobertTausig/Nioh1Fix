@@ -1,3 +1,4 @@
+#include "cloud_mask.hpp"
 #include "signatures.hpp"
 
 namespace nioh1fix::runtime {
@@ -87,6 +88,14 @@ ResolveStatus ResolveCompatibility(const PeImage& image, CompatibilityPlan& plan
             return ResolveStatus::incompatible;
         }
     }
+    const auto* mask = DecodeRelative(plan.hookBlocks[kCloudCircleIndex], 3, 7);
+    if (!IsImageRange(image, mask, sizeof(kCloudSignMask), dataFlags) ||
+        !ValidCloudMask({mask, sizeof(kCloudSignMask)})) {
+        Log("The cloud-circle sign mask failed validation. No changes were made.");
+        return ResolveStatus::incompatible;
+    }
+    plan.cloudMask = mask;
+
     plan.postureCall = postureCallMatch.address + 0x3F;
     auto* postureTarget = DecodeRelative(plan.postureCall, 1, 5);
     if (postureTarget != postureMatch.address ||

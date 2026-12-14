@@ -62,11 +62,13 @@ target_compile_features(nioh1fix_core INTERFACE cxx_std_20)
 if(WIN32)
     add_library(Nioh1Fix SHARED
         src/action_input.cpp
+        src/animation_hooks.cpp
         src/compatibility.cpp
         src/diagnostic_hooks.cpp
         src/dllmain.cpp
         src/hooks.cpp
         src/monitor.cpp
+        src/near_memory.cpp
         src/patches.cpp
         src/platform.cpp
         src/presentation.cpp
@@ -109,6 +111,10 @@ if(BUILD_TESTING)
     add_executable(timing_scale_tests tests/timing_scale_tests.cpp)
     target_link_libraries(timing_scale_tests PRIVATE nioh1fix_core)
     add_test(NAME timing_scale_tests COMMAND timing_scale_tests)
+
+    add_executable(hook_tests tests/hook_tests.cpp)
+    target_link_libraries(hook_tests PRIVATE nioh1fix_core)
+    add_test(NAME hook_tests COMMAND hook_tests)
 
     add_executable(presentation_tests tests/presentation_tests.cpp)
     target_link_libraries(presentation_tests PRIVATE nioh1fix_core)

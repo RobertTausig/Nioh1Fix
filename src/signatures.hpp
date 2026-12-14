@@ -97,6 +97,7 @@ inline constexpr auto kCloudParticle = Pattern(
     "488BD9440F2950880F57C08B817C010000440F295C2470440F2964246044"
     "0F28E1440F296C2450440F29742440398180010000761A69816C010000CD0D01");
 inline constexpr std::array<std::uint8_t, 6> kLimiterPatch{0xC3,0x90,0x90,0x90,0x90,0x90};
+inline constexpr std::size_t kCloudCircleIndex = 6;
 inline constexpr std::array<HookSpec, 8> kHooks{{
     {kCamera,44,10,64,-1,{7,8},2,"camera","Scaled the verified gameplay camera rotation response while preserving raw lock-on selection input."},
     {kAim,32,8,192,2,{3,4},2,"aiming-camera","Scaled the verified firearm and bow aiming camera input by the presentation interval."},
@@ -107,4 +108,5 @@ inline constexpr std::array<HookSpec, 8> kHooks{{
     {kCloudCircle,0,7,448,6,{1,0},1,"cloud-circle","Scaled the verified cloud-circle animation update by the presentation interval."},
     {kCloudParticle,0,5,512,7,{1,0},1,"cloud-particle","Scaled the verified cloud-particle animation update by the presentation interval."}
 }};
+static_assert(kHooks[kCloudCircleIndex].signature.bytes.data() == kCloudCircle.data());
 } // namespace nioh1fix::runtime

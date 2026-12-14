@@ -148,6 +148,20 @@ required code path in executable sections. It then derives and validates the
 frame-profile table, active-profile index, shared motion target, input-update
 target and mask layout, and every overwrite block.
 
+The cloud-circle hook starts with an RIP-relative XORPS. The compatibility
+scan resolves its operand from the unique instruction signature and checks
+for an aligned vector of four 0x80000000 sign bits in readable initialized
+data. The trampoline recalculates the displacement to that same vector.
+Copying the old displacement would read a different address.
+
+The allocator searches above and below the image for adjacent code and data
+pages within signed 32-bit displacement range. Only the code page becomes
+executable. The installer verifies the three motion calls, both projectile
+calls, eight timing blocks and overflow-text hook before enabling the unlock.
+On installation failure it attempts to restore matching animation patches
+in reverse order. Relays stay allocated for callbacks already in progress.
+The input cadence and action-counter hooks remain optional.
+
 The known timestamp and image size identify the runtime-validated Steam build
 for diagnostics; they are not a compatibility gate. An unknown build proceeds
 only when the complete plan validates. Resolved addresses remain process-local

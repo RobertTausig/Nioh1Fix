@@ -51,6 +51,7 @@ struct CompatibilityPlan {
     ShotControlScriptTickFunction controlScriptTarget{};
     std::array<std::uint8_t*, 3> motionCalls{};
     std::array<std::uint8_t*, 8> hookBlocks{};
+    const std::uint8_t* cloudMask{};
     volatile LONG* activeProfile{};
     bool knownBuild{};
 };
@@ -118,9 +119,10 @@ void LogDiagnostics(std::uint8_t* table, DWORD elapsed);
 std::string PostureTimingDiagnostics();
 bool NormalizedShotControlScriptTick(void* controlScript);
 
+HookResources AllocateHookPages(const PeImage& image);
 bool EnsureHookResources(const PeImage& image, HookResources& resources);
 PatchStatus InstallBlockHook(const PeImage& image, const HookSpec& spec,
-                             std::uint8_t* block,
+                             std::uint8_t* block, const std::uint8_t* cloudMask,
                              HookState& state, HookResources& resources);
 PatchStatus InstallPostureTiming(const PeImage& image,
     const CompatibilityPlan& plan, HookState& state, HookResources& resources);
@@ -128,7 +130,7 @@ PatchStatus InstallShotControlScriptTiming(const PeImage& image,
     const CompatibilityPlan& plan, HookState& state, HookResources& resources);
 PatchStatus InstallMotionHooks(const PeImage& image,
                                const CompatibilityPlan& plan, PatchSet& patches);
-bool MaintainProjectileTiming(const PeImage& image,
+bool InstallProjectileTiming(const PeImage& image,
     const CompatibilityPlan& plan, PatchSet& patches);
 PatchStatus InstallInputHook(const PeImage& image,
                              const CompatibilityPlan& plan, PatchSet& patches);
@@ -138,6 +140,8 @@ PatchStatus InstallTextScrollHook(const PeImage& image,
     const CompatibilityPlan& plan, PatchSet& patches);
 bool ValidateInputTarget(const PeImage& image, std::uint8_t* target);
 ResolveStatus ResolveCompatibility(const PeImage& image, CompatibilityPlan& plan);
+bool VerifyAnimation(const PatchSet& patches);
+bool InstallWithAnimation(const PeImage&, const CompatibilityPlan&, PatchSet&, DWORD);
 bool InstallCore(const PeImage& image, const CompatibilityPlan& plan,
                  PatchSet& patches, DWORD elapsed);
 bool SetFrameProfiles(std::uint8_t* table, bool enable);

@@ -1,3 +1,4 @@
+#include "cloud_mask.hpp"
 #include "runtime.hpp"
 
 #include <bit>
@@ -10,32 +11,6 @@ void PublishTimingData(LONG bits) {
     InterlockedExchange(g.timingData, bits);
 }
 
-static std::uint8_t* AllocateNear(const PeImage& image, SIZE_T size) {
-    SYSTEM_INFO info{}; GetSystemInfo(&info);
-    const auto granularity = std::uintptr_t(info.dwAllocationGranularity);
-    const SIZE_T allocation = (size + info.dwPageSize - 1) & ~(info.dwPageSize - 1);
-    const auto imageEnd = std::uintptr_t(image.base) +
-                          image.headers->OptionalHeader.SizeOfImage;
-    std::uintptr_t cursor = (imageEnd + granularity - 1) & ~(granularity - 1);
-    const auto limit = std::uintptr_t(image.base) + 0x60000000ULL;
-    while (cursor < limit) {
-        MEMORY_BASIC_INFORMATION region{};
-        if (!VirtualQuery(reinterpret_cast<void*>(cursor), &region, sizeof(region))) break;
-        const auto base = std::uintptr_t(region.BaseAddress);
-        const auto end = base + region.RegionSize;
-        if (region.State == MEM_FREE) {
-            const auto candidate = (base + granularity - 1) & ~(granularity - 1);
-            if (candidate >= cursor && candidate < end && allocation <= end - candidate)
-                if (auto* memory = static_cast<std::uint8_t*>(VirtualAlloc(
-                        reinterpret_cast<void*>(candidate), allocation,
-                        MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE))) return memory;
-        }
-        if (end <= cursor) break;
-        cursor = end;
-    }
-    return nullptr;
-}
-
 static std::array<std::uint8_t, 12> AbsoluteJump(const void* destination) {
     std::array<std::uint8_t, 12> bytes{0x48,0xB8,0,0,0,0,0,0,0,0,0xFF,0xE0};
     const auto target = reinterpret_cast<std::uintptr_t>(destination);
@@ -45,12 +20,9 @@ static std::array<std::uint8_t, 12> AbsoluteJump(const void* destination) {
 
 bool EnsureHookResources(const PeImage& image, HookResources& resources) {
     if (resources.code) return true;
-    auto* code = AllocateNear(image, 4096);
-    auto* data = AllocateNear(image, 4096);
-    if (!code || !data) {
-        if (code) VirtualFree(code, 0, MEM_RELEASE);
-        if (data) VirtualFree(data, 0, MEM_RELEASE);
-        Log("Could not reserve memory near nioh.exe for optional timing hooks.");
+    const auto [code, data] = AllocateHookPages(image);
+    if (!code) {
+        Log("Could not reserve adjacent timing pages within reach of nioh.exe.");
         return false;
     }
     resources = {code, data};
@@ -66,8 +38,8 @@ bool EnsureHookResources(const PeImage& image, HookResources& resources) {
     for (std::size_t i = 1; i < 16; ++i) values[i] = 0;
     DWORD ignored{};
     if (!VirtualProtect(code, 4096, PAGE_EXECUTE_READ, &ignored)) {
-        VirtualFree(code, 0, MEM_RELEASE); VirtualFree(data, 0, MEM_RELEASE);
-        resources = {}; Log("Could not make the optional timing relays executable.");
+        VirtualFree(code, 0, MEM_RELEASE);
+        resources = {}; Log("Could not make the timing relays executable.");
         return false;
     }
     FlushInstructionCache(GetCurrentProcess(), code, 4096);
@@ -103,13 +75,18 @@ static bool AppendMultiply(std::array<std::uint8_t, 64>& bytes,
 }
 
 PatchStatus InstallBlockHook(const PeImage& image, const HookSpec& spec,
-                             std::uint8_t* block,
+                             std::uint8_t* block, const std::uint8_t* cloudMask,
                              HookState& state, HookResources& resources) {
     if (!EnsureHookResources(image, resources)) return PatchStatus::unavailable;
     auto* stub = resources.code + spec.stubOffset;
     std::array<std::uint8_t, 64> stubBytes{};
     std::size_t size = spec.blockSize;
     std::memcpy(stubBytes.data(), block, size);
+    if (cloudMask && !RelocateCloudMask({stubBytes.data(), size},
+            reinterpret_cast<std::intptr_t>(stub), reinterpret_cast<std::intptr_t>(cloudMask))) {
+        Log("Could not relocate the cloud-circle sign mask.");
+        return PatchStatus::unavailable;
+    }
     for (std::size_t i = 0; i < spec.xmmCount; ++i)
         if (!AppendMultiply(stubBytes, size, stub, spec.xmm[i], resources.data)) {
             Log(std::string("The ") + spec.name + " stub could not reach its scale.");

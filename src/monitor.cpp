@@ -18,24 +18,6 @@ static bool MaintainCore(PatchSet& patches) {
 }
 static bool MaintainOptional(const PeImage& image, const CompatibilityPlan& plan,
                              PatchSet& patches) {
-    if (patches.motionStatus == PatchStatus::pending)
-        patches.motionStatus = InstallMotionHooks(image, plan, patches);
-    if (patches.motionStatus == PatchStatus::installed)
-        for (const auto& patch : patches.motion) if (!IsApplied(patch)) {
-            Log("An animation timing call changed unexpectedly."); return false;
-        }
-    if (!MaintainProjectileTiming(image, plan, patches)) return false;
-    for (std::size_t i = 0; i < kHooks.size(); ++i) {
-        auto& state = patches.hooks[i];
-        if (state.status == PatchStatus::pending)
-            state.status = InstallBlockHook(image, kHooks[i], plan.hookBlocks[i],
-                                            state, patches.resources);
-        else if (state.status == PatchStatus::installed && !IsApplied(state.patch)) {
-            Log(std::string("The ") + kHooks[i].name +
-                " timing block changed unexpectedly.");
-            return false;
-        }
-    }
     if (patches.inputStatus == PatchStatus::pending)
         patches.inputStatus = InstallInputHook(image, plan, patches);
     if (patches.inputStatus == PatchStatus::installed && !IsApplied(patches.input)) {
@@ -47,12 +29,6 @@ static bool MaintainOptional(const PeImage& image, const CompatibilityPlan& plan
         !IsApplied(patches.actionCounters)) {
         Log("The gameplay held-action counter update changed unexpectedly.");
         return false;
-    }
-    if (patches.textScrollStatus == PatchStatus::pending)
-        patches.textScrollStatus = InstallTextScrollHook(image, plan, patches);
-    if (patches.textScrollStatus == PatchStatus::installed &&
-        !IsApplied(patches.textScroll)) {
-        Log("The overflow-text scroll update changed unexpectedly."); return false;
     }
     return true;
 }
@@ -101,12 +77,12 @@ bool Monitor(const PeImage& image) {
             g.activeProfile = plan.activeProfile;
             Log(plan.knownBuild ? "Recognized the validated Steam executable."
                                 : "Executable is untested but signature-compatible.");
-            if (!InstallCore(image, plan, patches, elapsed)) {
-                g.activeProfile = nullptr; Log("Core patch transaction failed.");
+            if (!InstallWithAnimation(image, plan, patches, elapsed)) {
+                g.activeProfile = nullptr; Log("Animation and framerate installation failed.");
                 return false;
             }
             coreInstalled = true;
-        } else if (!MaintainCore(patches)) return false;
+        } else if (!MaintainCore(patches) || !VerifyAnimation(patches)) return false;
         if (!MaintainOptional(image, plan, patches)) return false;
         if (elapsed % kDiagnosticsIntervalMs == 0) LogDiagnostics(plan.table, elapsed);
         const auto tableBytes = std::span<const std::uint8_t>(
