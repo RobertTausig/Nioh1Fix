@@ -72,8 +72,9 @@ struct State {
     TimingScaleState timing{};
     volatile LONG timingScaleBits{0x3F800000};
     volatile LONG* timingData{};
+    volatile LONG presentSubmitted{};
     volatile LONG presentCalls{}, presentWouldBlock{}, presentFailures{};
-    volatile LONG64 presentTicks{}, previousPresentTick{}, lastPresentInterval{};
+    volatile LONG64 presentTicks{}, lastPresentInterval{};
     volatile LONG motionCalls{}, inputUpdates{}, inputAccepted{}, inputSkipped{};
     volatile LONG postureCalls{}, postureSteps{}, postureSkipped{};
     volatile LONG controlScriptTicks{}, controlScriptSteps{}, controlScriptSkipped{};

@@ -1,7 +1,7 @@
 # Nioh1Fix
 
 Nioh1Fix unlocks the framerate in **Nioh: Complete Edition** and lets it support arbitrary frametimes while keeping the games intended animation durations. It is an ASI plugin for the
-64-bit Windows game and works on both Windows and Linux through Proton.
+64-bit Windows game, tested on Linux through Proton.
 
 It corrects the framerate-dependent behavior of:
 
@@ -18,11 +18,10 @@ It corrects the framerate-dependent behavior of:
 The mod has been tested with the Steam 1.24.8.0 executable. This mod is developed and used by me on Linux.
 
 > [!WARNING]
-> **Windows build status:** User feedback has confirmed that the Windows build
-> is not yet ready for use. Although the framerate unlock works, animations
-> currently play too quickly. For now, development will focus on the
-> Linux/Proton version. A fully working Windows version is planned for release
-> `2.0.0`.
+> **Native Windows remains unverified.** Players reported that the framerate
+> unlocked but animations ran too fast. This build retries frames when DXGI
+> reports a busy queue. If you test on Windows, please include your FPS cap,
+> observed FPS, animation speed, and `Nioh1Fix.log` in your report.
 
 ## Installation and use
 

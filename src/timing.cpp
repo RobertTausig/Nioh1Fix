@@ -7,7 +7,6 @@
 
 namespace nioh1fix::runtime {
 State g{};
-static LONG FloatBits(float value) { return std::bit_cast<LONG>(value); }
 
 float ReadTimingScale() {
     return std::bit_cast<float>(InterlockedCompareExchange(&g.timingScaleBits, 0, 0));
@@ -19,11 +18,6 @@ bool IsThirtyFpsProfile() {
     if (!g.activeProfile) return false;
     const LONG profile = *g.activeProfile;
     return profile == 1 || profile == 2;
-}
-static void PublishTimingScale(double scale) {
-    const LONG bits = FloatBits(IsThirtyFpsProfile() ? 1.0F : float(scale));
-    InterlockedExchange(&g.timingScaleBits, bits);
-    PublishTimingData(bits);
 }
 float GetNormalizedMotionDelta() {
     InterlockedIncrement(&g.motionCalls);
@@ -78,34 +72,6 @@ bool NormalizedTextScrollUpdate(void* controller) {
     return result;
 }
 
-HRESULT AggressivePresent(void* renderer, const std::uint8_t* config) {
-    auto* chain = *reinterpret_cast<void**>(static_cast<std::uint8_t*>(renderer) + 0x2FB0);
-    UINT flags = 0x8;
-    if (*config) {
-        if (auto* alternate = *reinterpret_cast<void* const*>(config + sizeof(void*)))
-            chain = alternate;
-        else flags = 0x1;
-    }
-    using Present = HRESULT(STDMETHODCALLTYPE*)(void*, UINT, UINT);
-    const auto present = reinterpret_cast<Present>((*reinterpret_cast<void***>(chain))[8]);
-    LARGE_INTEGER start{}, end{}; QueryPerformanceCounter(&start);
-    const LONG64 previous = InterlockedExchange64(&g.previousPresentTick, start.QuadPart);
-    if (previous > 0 && start.QuadPart > previous) {
-        const LONG64 ticks = start.QuadPart - previous;
-        InterlockedExchange64(&g.lastPresentInterval, ticks);
-        if (g.frequency.QuadPart > 0)
-            PublishTimingScale(UpdateTimingScale(g.timing,
-                double(ticks) / double(g.frequency.QuadPart), kInternalTargetFps));
-    }
-    const HRESULT result = present(chain, 0, flags); QueryPerformanceCounter(&end);
-    InterlockedIncrement(&g.presentCalls);
-    InterlockedAdd64(&g.presentTicks, end.QuadPart - start.QuadPart);
-    if (result == static_cast<HRESULT>(0x887A000AUL))
-        InterlockedIncrement(&g.presentWouldBlock);
-    else if (FAILED(result)) InterlockedIncrement(&g.presentFailures);
-    return result;
-}
-
 float GetGameplayReferenceFps() {
     if (IsThirtyFpsProfile()) return 30.0F;
     const LONG64 ticks = InterlockedCompareExchange64(&g.lastPresentInterval, 0, 0);
@@ -122,7 +88,8 @@ void LogDiagnostics(std::uint8_t* table, DWORD elapsed) {
         out << *reinterpret_cast<volatile float*>(table + std::size_t(profile) * 12);
     else out << "unavailable";
     out << ", present_calls=" << g.presentCalls << ", present_would_block="
-        << g.presentWouldBlock << ", present_failures=" << g.presentFailures
+        << g.presentWouldBlock << ", present_submitted=" << g.presentSubmitted
+        << ", present_failures=" << g.presentFailures
         << ", gameplay_reference_fps=" << GetGameplayReferenceFps()
         << ", timing_scale=" << ReadTimingScale() << ", animation_delta="
         << (IsThirtyFpsProfile() ? 1.0F / 30.0F : ReadTimingScale() / 120.0F)

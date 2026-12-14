@@ -38,11 +38,31 @@ Three independent changes are required:
 1. Patch the two 60 FPS gameplay profiles to the internal 120 FPS target.
 2. Disable the QPC-based limiter called immediately after each `Present`.
 3. Replace the game's Present dispatch with `SyncInterval = 0` and
-   `DXGI_PRESENT_DO_NOT_WAIT`.
+   `DXGI_PRESENT_DO_NOT_WAIT` on the first attempt.
 
 The post-Present limiter at RVA `0x00A9C2D0` was the final effective 60 FPS
 cap. Once disabled, the game followed higher external caps in menus and
 gameplay.
+
+## Native Windows presentation investigation
+
+The earlier dispatch published a timing sample before checking the result of
+Present. It counted visibility probes and rejected frames. With
+[DXGI_PRESENT_DO_NOT_WAIT](https://learn.microsoft.com/en-us/windows/win32/direct3ddxgi/dxgi-present),
+DXGI can reject a submission with `DXGI_ERROR_WAS_STILL_DRAWING` when it
+would otherwise wait. The game could then advance again without submitting
+that frame. No native Windows trace establishes whether this explains the
+reported animation speed.
+
+On that error alone, retry once on the same swap chain with both arguments
+zero. Retain the original start timestamp for a successful submission.
+Ignore visibility probes and restart interval measurement after an error or
+occlusion. The existing scale and gameplay divisor are unchanged.
+
+Compare the increases in `present_calls`, `present_would_block` (retries),
+`present_submitted` (successful frames), and `present_failures` (final errors)
+during capped gameplay. If every call succeeds on the first attempt while
+animations run fast, the queue hypothesis does not explain that run.
 
 ## Dynamic Gameplay Timing
 

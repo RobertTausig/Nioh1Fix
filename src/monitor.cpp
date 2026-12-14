@@ -66,7 +66,7 @@ static void LogSummary(const PatchSet& patches, unsigned reapplyCount) {
     std::ostringstream out;
     out << "Runtime monitor completed after " << kMonitorDurationMs
         << " ms; profile state is patched, reapply_count=" << reapplyCount
-        << ", present_dispatch=" << (patches.present.address ? "non_blocking" : "not_found")
+        << ", present_dispatch=" << (patches.present.address ? "non_blocking_with_retry" : "not_found")
         << ", engine_synchronization=original, main_frame_limiter="
         << (patches.limiter.address ? "disabled" : "not_found")
         << ", gameplay_timing=" << (patches.gameplay.address ? "dynamic_compensation" : "not_found")

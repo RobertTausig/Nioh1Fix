@@ -69,6 +69,7 @@ if(WIN32)
         src/monitor.cpp
         src/patches.cpp
         src/platform.cpp
+        src/presentation.cpp
         src/projectile_control.cpp
         src/projectile_posture.cpp
         src/projectiles.cpp
@@ -108,6 +109,10 @@ if(BUILD_TESTING)
     add_executable(timing_scale_tests tests/timing_scale_tests.cpp)
     target_link_libraries(timing_scale_tests PRIVATE nioh1fix_core)
     add_test(NAME timing_scale_tests COMMAND timing_scale_tests)
+
+    add_executable(presentation_tests tests/presentation_tests.cpp)
+    target_link_libraries(presentation_tests PRIVATE nioh1fix_core)
+    add_test(NAME presentation_tests COMMAND presentation_tests)
 
     add_executable(input_timing_tests tests/input_timing_tests.cpp)
     target_link_libraries(input_timing_tests PRIVATE nioh1fix_core)
